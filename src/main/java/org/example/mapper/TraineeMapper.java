@@ -38,7 +38,7 @@ public interface TraineeMapper {
     @Mapping(target = "trainers", ignore = true)
     Trainee toModel(String userName, UpdateTraineeRequest request);
 
-
+    @Mapping(target = "token", ignore = true)
     RegistrationResponse toRegistrationResponse(Trainee trainee);
 
 

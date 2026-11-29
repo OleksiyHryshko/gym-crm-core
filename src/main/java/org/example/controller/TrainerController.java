@@ -11,8 +11,10 @@ import org.example.dto.response.RegistrationResponse;
 import org.example.dto.response.TrainerProfileResponse;
 import org.example.dto.response.TrainerTrainingResponse;
 import org.example.facade.GymFacade;
+import org.example.service.JwtService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -28,60 +30,59 @@ import java.util.List;
 public class TrainerController {
 
     private final GymFacade gymFacade;
+    private final JwtService jwtService;
 
     @Autowired
-    public TrainerController(GymFacade gymFacade) {
+    public TrainerController(GymFacade gymFacade, JwtService jwtService) {
         this.gymFacade = gymFacade;
+        this.jwtService = jwtService;
     }
 
     @PostMapping("/register")
     @Operation(summary = "Register a new trainer")
     public ResponseEntity<RegistrationResponse> registerTrainer(
             @Valid @RequestBody TrainerRegistrationRequest request) {
+        RegistrationResponse response = gymFacade.createTrainer(request);
+        String token = jwtService.generateToken(response.getUserName());
+        response.setToken(token);
+
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(gymFacade.createTrainer(request));
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .body(response);
     }
 
     @GetMapping("/{username}")
     @Operation(summary = "Get trainer profile by username")
     public ResponseEntity<TrainerProfileResponse> getTrainerByUsername(
-            @RequestHeader("X-Auth-Username") String authUsername,
-            @RequestHeader("X-Auth-Password") String authPassword,
             @PathVariable @NotBlank String username) {
-        return ResponseEntity.ok(gymFacade.getTrainerByUserName(authUsername, authPassword, username));
+        return ResponseEntity.ok(gymFacade.getTrainerByUserName(username));
     }
 
     @PutMapping("/{username}")
     @Operation(summary = "Update trainer profile")
     public ResponseEntity<TrainerProfileResponse> updateTrainer(
-            @RequestHeader("X-Auth-Username") String authUsername,
-            @RequestHeader("X-Auth-Password") String authPassword,
             @PathVariable @NotBlank String username,
             @Valid @RequestBody UpdateTrainerRequest request) {
-        return ResponseEntity.ok(gymFacade.updateTrainer(authUsername, authPassword, username, request));
+        return ResponseEntity.ok(gymFacade.updateTrainer(username, request));
     }
 
     @GetMapping("/{username}/trainings")
     @Operation(summary = "Get trainer trainings list with optional filters")
     public ResponseEntity<List<TrainerTrainingResponse>> getTrainerTrainings(
-            @RequestHeader("X-Auth-Username") String authUsername,
-            @RequestHeader("X-Auth-Password") String authPassword,
             @PathVariable @NotBlank String username,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate periodFrom,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate periodTo,
             @RequestParam(required = false) String traineeName) {
         return ResponseEntity.ok(gymFacade.getTrainerTrainings(
-                authUsername, authPassword, username, periodFrom, periodTo, traineeName));
+                username, periodFrom, periodTo, traineeName));
     }
 
     @PatchMapping("/{username}/status")
     @Operation(summary = "Activate or deactivate trainer profile")
     public ResponseEntity<Void> toggleTrainerActivation(
-            @RequestHeader("X-Auth-Username") String authUsername,
-            @RequestHeader("X-Auth-Password") String authPassword,
             @PathVariable @NotBlank String username,
             @Valid @RequestBody ActivationRequest request) {
-        gymFacade.toggleTrainerActivation(authUsername, authPassword, username, request);
+        gymFacade.toggleTrainerActivation(username, request);
         return ResponseEntity.ok().build();
     }
 }

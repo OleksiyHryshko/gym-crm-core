@@ -38,6 +38,7 @@ public interface TrainerMapper {
     Trainer toModel(String userName, UpdateTrainerRequest request);
 
 
+    @Mapping(target = "token", ignore = true)
     RegistrationResponse toRegistrationResponse(Trainer trainer);
 
 

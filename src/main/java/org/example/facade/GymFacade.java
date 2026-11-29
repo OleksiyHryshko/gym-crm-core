@@ -50,7 +50,7 @@ public class GymFacade {
         this.gymMetrics = gymMetrics;
     }
 
-    // --- Public Registration (No Authentication Required) ---
+    // --- Public Registration ---
 
     public RegistrationResponse createTrainee(TraineeRegistrationRequest request) {
         Trainee created = traineeService.createTrainee(traineeMapper.toModel(request));
@@ -62,11 +62,7 @@ public class GymFacade {
         return trainerMapper.toRegistrationResponse(created);
     }
 
-    // --- Authentication ---
-
-    public void login(String username, String password) {
-        requireAnyUserAuth(username, password);
-    }
+    // --- Password Management ---
 
     public void changePassword(ChangePasswordRequest request) {
         if (traineeService.authenticate(request.userName(), request.oldPassword())) {
@@ -84,70 +80,35 @@ public class GymFacade {
         throw new SecurityException("Authentication failed for user: " + request.userName());
     }
 
-    private void requireTraineeAuth(String username, String password) {
-        if (!traineeService.authenticate(username, password)) {
-            gymMetrics.incrementAuthFailure();
-            log.warn("Authentication failed for Trainee: {}", username);
-            throw new SecurityException("Authentication failed for Trainee: " + username);
-        }
-        gymMetrics.incrementAuthSuccess();
-    }
-
-    private void requireTrainerAuth(String username, String password) {
-        if (!trainerService.authenticate(username, password)) {
-            gymMetrics.incrementAuthFailure();
-            log.warn("Authentication failed for Trainer: {}", username);
-            throw new SecurityException("Authentication failed for Trainer: " + username);
-        }
-        gymMetrics.incrementAuthSuccess();
-    }
-
-    private void requireAnyUserAuth(String username, String password) {
-        if (!traineeService.authenticate(username, password) && !trainerService.authenticate(username, password)) {
-            gymMetrics.incrementAuthFailure();
-            log.warn("Authentication failed for user: {}", username);
-            throw new SecurityException("Authentication failed for user: " + username);
-        }
-        gymMetrics.incrementAuthSuccess();
-    }
-
     // --- Trainee Operations ---
 
-    public TraineeProfileResponse getTraineeByUserName(String authUsername, String authPassword, String targetUsername) {
-        requireTraineeAuth(authUsername, authPassword);
+    public TraineeProfileResponse getTraineeByUserName(String targetUsername) {
         Trainee trainee = traineeService.findByUsername(targetUsername)
                 .orElseThrow(() -> new NoSuchElementException("Trainee not found: " + targetUsername));
         return traineeMapper.toProfileResponse(trainee);
     }
 
-    public TraineeProfileResponse updateTrainee(String authUsername, String authPassword, String username, UpdateTraineeRequest request) {
-        requireTraineeAuth(authUsername, authPassword);
+    public TraineeProfileResponse updateTrainee(String username, UpdateTraineeRequest request) {
         Trainee updated = traineeService.updateTrainee(traineeMapper.toModel(username, request));
         return traineeMapper.toProfileResponse(updated);
     }
 
-    public void deleteTraineeByUserName(String authUsername, String authPassword, String targetUsername) {
-        requireTraineeAuth(authUsername, authPassword);
+    public void deleteTraineeByUserName(String targetUsername) {
         traineeService.deleteTraineeByUsername(targetUsername);
     }
 
-    public void toggleTraineeActivation(String authUsername, String authPassword, String targetUsername, ActivationRequest request) {
-        requireTraineeAuth(authUsername, authPassword);
+    public void toggleTraineeActivation(String targetUsername, ActivationRequest request) {
         traineeService.toggleActivation(targetUsername, request.isActive());
     }
 
-    public List<TrainerSummaryResponse> getUnassignedTrainers(String authUsername, String authPassword, String traineeUsername) {
-        requireTraineeAuth(authUsername, authPassword);
+    public List<TrainerSummaryResponse> getUnassignedTrainers(String traineeUsername) {
         return traineeMapper.toTrainerSummaryResponseList(
                 traineeService.getUnassignedTrainers(traineeUsername)
         );
     }
 
-    public List<TrainerSummaryResponse> updateTraineeTrainersList(String authUsername,
-                                                                  String authPassword,
-                                                                  String traineeUsername,
+    public List<TrainerSummaryResponse> updateTraineeTrainersList(String traineeUsername,
                                                                   UpdateTraineeTrainersRequest request) {
-        requireTraineeAuth(authUsername, authPassword);
         return traineeMapper.toTrainerSummaryResponseList(
                 traineeService.updateTrainersList(traineeUsername, request.trainerUserNames())
         );
@@ -155,49 +116,47 @@ public class GymFacade {
 
     // --- Trainer Operations ---
 
-    public TrainerProfileResponse getTrainerByUserName(String authUsername, String authPassword, String targetUsername) {
-        requireTrainerAuth(authUsername, authPassword);
+    public TrainerProfileResponse getTrainerByUserName(String targetUsername) {
         Trainer trainer = trainerService.findByUsername(targetUsername)
                 .orElseThrow(() -> new NoSuchElementException("Trainer not found: " + targetUsername));
         return trainerMapper.toProfileResponse(trainer);
     }
 
-    public TrainerProfileResponse updateTrainer(String authUsername, String authPassword, String username, UpdateTrainerRequest request) {
-        requireTrainerAuth(authUsername, authPassword);
+    public TrainerProfileResponse updateTrainer(String username, UpdateTrainerRequest request) {
         Trainer updated = trainerService.updateTrainer(trainerMapper.toModel(username, request));
         return trainerMapper.toProfileResponse(updated);
     }
 
-    public void toggleTrainerActivation(String authUsername, String authPassword, String targetUsername, ActivationRequest request) {
-        requireTrainerAuth(authUsername, authPassword);
+    public void toggleTrainerActivation(String targetUsername, ActivationRequest request) {
         trainerService.toggleActivation(targetUsername, request.isActive());
     }
 
     // --- Training & TrainingType Operations ---
 
-    public void createTraining(String authUsername, String authPassword, CreateTrainingRequest request) {
-        requireAnyUserAuth(authUsername, authPassword);
+    public void createTraining(CreateTrainingRequest request) {
         trainingService.createTraining(trainingMapper.toModel(request));
     }
 
-    public List<TrainingResponse> getTraineeTrainings(String authUsername, String authPassword, String traineeUsername,
-                                                      LocalDate fromDate, LocalDate toDate, String trainerName, String trainingTypeName) {
-        requireTraineeAuth(authUsername, authPassword);
+    public List<TrainingResponse> getTraineeTrainings(String traineeUsername,
+                                                      LocalDate fromDate,
+                                                      LocalDate toDate,
+                                                      String trainerName,
+                                                      String trainingTypeName) {
         return trainingMapper.toTrainingResponseList(
                 trainingService.getTraineeTrainings(traineeUsername, fromDate, toDate, trainerName, trainingTypeName)
         );
     }
 
-    public List<TrainerTrainingResponse> getTrainerTrainings(String authUsername, String authPassword, String trainerUsername,
-                                                             LocalDate fromDate, LocalDate toDate, String traineeName) {
-        requireTrainerAuth(authUsername, authPassword);
+    public List<TrainerTrainingResponse> getTrainerTrainings(String trainerUsername,
+                                                             LocalDate fromDate,
+                                                             LocalDate toDate,
+                                                             String traineeName) {
         return trainingMapper.toTrainerTrainingResponseList(
                 trainingService.getTrainerTrainings(trainerUsername, fromDate, toDate, traineeName)
         );
     }
 
-    public List<TrainingTypeResponse> getAllTrainingTypes(String authUsername, String authPassword) {
-        requireAnyUserAuth(authUsername, authPassword);
+    public List<TrainingTypeResponse> getAllTrainingTypes() {
         return trainingMapper.toTrainingTypeResponseList(
                 trainingService.getAllTrainingTypes()
         );

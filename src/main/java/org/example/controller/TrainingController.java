@@ -29,18 +29,14 @@ public class TrainingController {
     @PostMapping
     @Operation(summary = "Add a new training session")
     public ResponseEntity<Void> addTraining(
-            @RequestHeader("X-Auth-Username") String authUsername,
-            @RequestHeader("X-Auth-Password") String authPassword,
             @Valid @RequestBody CreateTrainingRequest request) {
-        gymFacade.createTraining(authUsername, authPassword, request);
+        gymFacade.createTraining(request);
         return ResponseEntity.ok().build();
     }
 
     @GetMapping("/types")
     @Operation(summary = "Get all available training types")
-    public ResponseEntity<List<TrainingTypeResponse>> getTrainingTypes(
-            @RequestHeader("X-Auth-Username") String authUsername,
-            @RequestHeader("X-Auth-Password") String authPassword) {
-        return ResponseEntity.ok(gymFacade.getAllTrainingTypes(authUsername, authPassword));
+    public ResponseEntity<List<TrainingTypeResponse>> getTrainingTypes() {
+        return ResponseEntity.ok(gymFacade.getAllTrainingTypes());
     }
 }

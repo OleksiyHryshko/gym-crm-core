@@ -13,6 +13,7 @@ import org.example.model.TrainingType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +30,7 @@ public class TrainingService {
     private TraineeDao traineeDao;
     private TrainerDao trainerDao;
     private GymMetrics gymMetrics;
-
+    private PasswordEncoder passwordEncoder;
     @Autowired
     public void setTrainingDao(TrainingDao trainingDao) {
         this.trainingDao = trainingDao;
@@ -49,6 +50,7 @@ public class TrainingService {
     public void setGymMetrics(GymMetrics gymMetrics) {
         this.gymMetrics = gymMetrics;
     }
+
 
     public Training createTraining(Training training) {
         validateTraining(training);

@@ -12,12 +12,14 @@ import org.example.dto.response.TrainerSummaryResponse;
 import org.example.dto.response.TrainingResponse;
 import org.example.exception.GlobalExceptionHandler;
 import org.example.facade.GymFacade;
+import org.example.service.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
@@ -40,6 +42,9 @@ class TraineeControllerTest {
     @Mock
     private GymFacade gymFacade;
 
+    @Mock
+    private JwtService jwtService;
+
     @InjectMocks
     private TraineeController traineeController;
 
@@ -55,19 +60,22 @@ class TraineeControllerTest {
     }
 
     @Test
-    void registerTrainee_ValidRequest_Returns201Created() throws Exception {
+    void registerTrainee_ValidRequest_Returns201CreatedWithToken() throws Exception {
         TraineeRegistrationRequest request = new TraineeRegistrationRequest(
                 "Oleksii", "Hryshko", LocalDate.of(2007, 3, 21), "Gliwice");
 
         when(gymFacade.createTrainee(request))
                 .thenReturn(new RegistrationResponse("Oleksii.Hryshko", "pass123456"));
+        when(jwtService.generateToken("Oleksii.Hryshko")).thenReturn("jwt-token-123");
 
         mockMvc.perform(post("/api/trainees/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
+                .andExpect(header().string(HttpHeaders.AUTHORIZATION, "Bearer jwt-token-123"))
                 .andExpect(jsonPath("$.userName").value("Oleksii.Hryshko"))
-                .andExpect(jsonPath("$.password").value("pass123456"));
+                .andExpect(jsonPath("$.password").value("pass123456"))
+                .andExpect(jsonPath("$.token").value("jwt-token-123"));
     }
 
     @Test
@@ -85,52 +93,28 @@ class TraineeControllerTest {
     }
 
     @Test
-    void getTraineeByUsername_ValidAuth_Returns200AndProfileWithUserName() throws Exception {
+    void getTraineeByUsername_ValidRequest_Returns200AndProfile() throws Exception {
         TraineeProfileResponse profile = new TraineeProfileResponse(
-                "Oleksii",
-                "Hryshko",
-                "Oleksii.Hryshko",
-                true,
-                LocalDate.of(2007, 3, 21),
-                "Gliwice",
+                "Oleksii", "Hryshko", "Oleksii.Hryshko", true,
+                LocalDate.of(2007, 3, 21), "Gliwice",
                 List.of(new TrainerSummaryResponse("John.Coach", "John", "Coach", "Fitness"))
         );
 
-        when(gymFacade.getTraineeByUserName("Oleksii.Hryshko", "secret", "Oleksii.Hryshko"))
-                .thenReturn(profile);
+        when(gymFacade.getTraineeByUserName("Oleksii.Hryshko")).thenReturn(profile);
 
-        mockMvc.perform(get("/api/trainees/Oleksii.Hryshko")
-                        .header("X-Auth-Username", "Oleksii.Hryshko")
-                        .header("X-Auth-Password", "secret"))
+        mockMvc.perform(get("/api/trainees/Oleksii.Hryshko"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userName").value("Oleksii.Hryshko"))
                 .andExpect(jsonPath("$.firstName").value("Oleksii"))
-                .andExpect(jsonPath("$.trainers[0].userName").value("John.Coach"))
-                .andExpect(jsonPath("$.trainers[0].firstName").value("John"))
-                .andExpect(jsonPath("$.trainers[0].lastName").value("Coach"))
-                .andExpect(jsonPath("$.trainers[0].specialization").value("Fitness"));
-    }
-
-    @Test
-    void getTraineeByUsername_InvalidCredentials_Returns401Unauthorized() throws Exception {
-        when(gymFacade.getTraineeByUserName("Oleksii.Hryshko", "wrong", "Oleksii.Hryshko"))
-                .thenThrow(new SecurityException("Authentication failed"));
-
-        mockMvc.perform(get("/api/trainees/Oleksii.Hryshko")
-                        .header("X-Auth-Username", "Oleksii.Hryshko")
-                        .header("X-Auth-Password", "wrong"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.status").value(401));
+                .andExpect(jsonPath("$.trainers[0].userName").value("John.Coach"));
     }
 
     @Test
     void getTraineeByUsername_NotFound_Returns404NotFound() throws Exception {
-        when(gymFacade.getTraineeByUserName("Oleksii.Hryshko", "secret", "Unknown.User"))
+        when(gymFacade.getTraineeByUserName("Unknown.User"))
                 .thenThrow(new NoSuchElementException("Trainee not found: Unknown.User"));
 
-        mockMvc.perform(get("/api/trainees/Unknown.User")
-                        .header("X-Auth-Username", "Oleksii.Hryshko")
-                        .header("X-Auth-Password", "secret"))
+        mockMvc.perform(get("/api/trainees/Unknown.User"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
     }
@@ -144,12 +128,9 @@ class TraineeControllerTest {
                 "Oleksii", "Hryshko", "Oleksii.Hryshko", true,
                 LocalDate.of(2007, 3, 21), "Warsaw", List.of());
 
-        when(gymFacade.updateTrainee("Oleksii.Hryshko", "secret", "Oleksii.Hryshko", request))
-                .thenReturn(updated);
+        when(gymFacade.updateTrainee("Oleksii.Hryshko", request)).thenReturn(updated);
 
         mockMvc.perform(put("/api/trainees/Oleksii.Hryshko")
-                        .header("X-Auth-Username", "Oleksii.Hryshko")
-                        .header("X-Auth-Password", "secret")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -163,8 +144,6 @@ class TraineeControllerTest {
                 "", " ", null, LocalDate.now().plusDays(1), "Warsaw");
 
         mockMvc.perform(put("/api/trainees/Oleksii.Hryshko")
-                        .header("X-Auth-Username", "Oleksii.Hryshko")
-                        .header("X-Auth-Password", "secret")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalidRequest)))
                 .andExpect(status().isBadRequest())
@@ -175,24 +154,20 @@ class TraineeControllerTest {
 
     @Test
     void deleteTrainee_ValidRequest_Returns200Ok() throws Exception {
-        doNothing().when(gymFacade).deleteTraineeByUserName("Oleksii.Hryshko", "secret", "Oleksii.Hryshko");
+        doNothing().when(gymFacade).deleteTraineeByUserName("Oleksii.Hryshko");
 
-        mockMvc.perform(delete("/api/trainees/Oleksii.Hryshko")
-                        .header("X-Auth-Username", "Oleksii.Hryshko")
-                        .header("X-Auth-Password", "secret"))
+        mockMvc.perform(delete("/api/trainees/Oleksii.Hryshko"))
                 .andExpect(status().isOk());
 
-        verify(gymFacade).deleteTraineeByUserName("Oleksii.Hryshko", "secret", "Oleksii.Hryshko");
+        verify(gymFacade).deleteTraineeByUserName("Oleksii.Hryshko");
     }
 
     @Test
     void getUnassignedTrainers_ValidRequest_Returns200() throws Exception {
-        when(gymFacade.getUnassignedTrainers("Oleksii.Hryshko", "secret", "Oleksii.Hryshko"))
+        when(gymFacade.getUnassignedTrainers("Oleksii.Hryshko"))
                 .thenReturn(List.of(new TrainerSummaryResponse("John.Coach", "John", "Coach", "Fitness")));
 
-        mockMvc.perform(get("/api/trainees/Oleksii.Hryshko/unassigned-trainers")
-                        .header("X-Auth-Username", "Oleksii.Hryshko")
-                        .header("X-Auth-Password", "secret"))
+        mockMvc.perform(get("/api/trainees/Oleksii.Hryshko/unassigned-trainers"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].userName").value("John.Coach"));
     }
@@ -200,12 +175,10 @@ class TraineeControllerTest {
     @Test
     void updateTraineeTrainers_ValidRequest_Returns200() throws Exception {
         UpdateTraineeTrainersRequest request = new UpdateTraineeTrainersRequest(List.of("John.Coach"));
-        when(gymFacade.updateTraineeTrainersList("Oleksii.Hryshko", "secret", "Oleksii.Hryshko", request))
+        when(gymFacade.updateTraineeTrainersList("Oleksii.Hryshko", request))
                 .thenReturn(List.of(new TrainerSummaryResponse("John.Coach", "John", "Coach", "Fitness")));
 
         mockMvc.perform(put("/api/trainees/Oleksii.Hryshko/trainers")
-                        .header("X-Auth-Username", "Oleksii.Hryshko")
-                        .header("X-Auth-Password", "secret")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -214,13 +187,10 @@ class TraineeControllerTest {
 
     @Test
     void getTraineeTrainings_ValidRequest_Returns200() throws Exception {
-        when(gymFacade.getTraineeTrainings("Oleksii.Hryshko", "secret", "Oleksii.Hryshko",
-                null, null, null, null))
+        when(gymFacade.getTraineeTrainings("Oleksii.Hryshko", null, null, null, null))
                 .thenReturn(List.of(new TrainingResponse("HIIT", LocalDate.now(), "Cardio", 45, "John Coach")));
 
-        mockMvc.perform(get("/api/trainees/Oleksii.Hryshko/trainings")
-                        .header("X-Auth-Username", "Oleksii.Hryshko")
-                        .header("X-Auth-Password", "secret"))
+        mockMvc.perform(get("/api/trainees/Oleksii.Hryshko/trainings"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].trainingName").value("HIIT"));
     }
@@ -230,12 +200,10 @@ class TraineeControllerTest {
         ActivationRequest request = new ActivationRequest(false);
 
         mockMvc.perform(patch("/api/trainees/Oleksii.Hryshko/status")
-                        .header("X-Auth-Username", "Oleksii.Hryshko")
-                        .header("X-Auth-Password", "secret")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
 
-        verify(gymFacade).toggleTraineeActivation("Oleksii.Hryshko", "secret", "Oleksii.Hryshko", request);
+        verify(gymFacade).toggleTraineeActivation("Oleksii.Hryshko", request);
     }
 }

@@ -10,7 +10,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +31,9 @@ class TrainerServiceTest {
     @Mock
     private TraineeDao traineeDao;
 
+    @Spy
+    private PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
     @InjectMocks
     private TrainerService trainerService;
 
@@ -44,7 +50,7 @@ class TrainerServiceTest {
 
         UserEntity userEntity = new UserEntity("John", "Doe", true);
         userEntity.setUserName("John.Doe");
-        userEntity.setPassword("pass123456");
+        userEntity.setPassword(passwordEncoder.encode("pass123456"));
 
         trainerEntity = new TrainerEntity();
         trainerEntity.setId(1L);
@@ -131,12 +137,13 @@ class TrainerServiceTest {
     }
 
     @Test
-    void changePassword_WhenTrainerExists_ShouldUpdatePassword() {
+    void changePassword_WhenTrainerExists_ShouldUpdateEncodedPassword() {
         when(trainerDao.findByUsername("John.Doe")).thenReturn(Optional.of(trainerEntity));
 
         trainerService.changePassword("John.Doe", "newPass123");
 
-        assertEquals("newPass123", trainerEntity.getUser().getPassword());
+        assertNotEquals("newPass123", trainerEntity.getUser().getPassword());
+        assertTrue(passwordEncoder.matches("newPass123", trainerEntity.getUser().getPassword()));
     }
 
     @Test

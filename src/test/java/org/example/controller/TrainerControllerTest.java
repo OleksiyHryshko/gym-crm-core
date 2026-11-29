@@ -11,12 +11,14 @@ import org.example.dto.response.TrainerProfileResponse;
 import org.example.dto.response.TrainerTrainingResponse;
 import org.example.exception.GlobalExceptionHandler;
 import org.example.facade.GymFacade;
+import org.example.service.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
@@ -38,6 +40,9 @@ class TrainerControllerTest {
     @Mock
     private GymFacade gymFacade;
 
+    @Mock
+    private JwtService jwtService;
+
     @InjectMocks
     private TrainerController trainerController;
 
@@ -53,16 +58,19 @@ class TrainerControllerTest {
     }
 
     @Test
-    void registerTrainer_ValidRequest_Returns201Created() throws Exception {
+    void registerTrainer_ValidRequest_Returns201CreatedWithToken() throws Exception {
         TrainerRegistrationRequest request = new TrainerRegistrationRequest("Jane", "Smith", "Yoga");
         when(gymFacade.createTrainer(request)).thenReturn(new RegistrationResponse("Jane.Smith", "pass123456"));
+        when(jwtService.generateToken("Jane.Smith")).thenReturn("jwt-token-456");
 
         mockMvc.perform(post("/api/trainers/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
+                .andExpect(header().string(HttpHeaders.AUTHORIZATION, "Bearer jwt-token-456"))
                 .andExpect(jsonPath("$.userName").value("Jane.Smith"))
-                .andExpect(jsonPath("$.password").value("pass123456"));
+                .andExpect(jsonPath("$.password").value("pass123456"))
+                .andExpect(jsonPath("$.token").value("jwt-token-456"));
     }
 
     @Test
@@ -79,17 +87,15 @@ class TrainerControllerTest {
     }
 
     @Test
-    void getTrainerByUsername_ValidAuth_Returns200WithUserName() throws Exception {
+    void getTrainerByUsername_ValidRequest_Returns200WithUserName() throws Exception {
         TrainerProfileResponse profile = new TrainerProfileResponse(
                 "Jane.Smith", "Jane", "Smith", "Yoga", true,
                 List.of(new TraineeSummaryResponse("John.Doe", "John", "Doe"))
         );
 
-        when(gymFacade.getTrainerByUserName("Jane.Smith", "secret", "Jane.Smith")).thenReturn(profile);
+        when(gymFacade.getTrainerByUserName("Jane.Smith")).thenReturn(profile);
 
-        mockMvc.perform(get("/api/trainers/Jane.Smith")
-                        .header("X-Auth-Username", "Jane.Smith")
-                        .header("X-Auth-Password", "secret"))
+        mockMvc.perform(get("/api/trainers/Jane.Smith"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userName").value("Jane.Smith"))
                 .andExpect(jsonPath("$.specialization").value("Yoga"))
@@ -102,11 +108,9 @@ class TrainerControllerTest {
         TrainerProfileResponse response = new TrainerProfileResponse(
                 "Jane.Smith", "Jane", "Updated", "Yoga", true, List.of());
 
-        when(gymFacade.updateTrainer("Jane.Smith", "secret", "Jane.Smith", request)).thenReturn(response);
+        when(gymFacade.updateTrainer("Jane.Smith", request)).thenReturn(response);
 
         mockMvc.perform(put("/api/trainers/Jane.Smith")
-                        .header("X-Auth-Username", "Jane.Smith")
-                        .header("X-Auth-Password", "secret")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -116,12 +120,10 @@ class TrainerControllerTest {
 
     @Test
     void getTrainerTrainings_ValidRequest_Returns200() throws Exception {
-        when(gymFacade.getTrainerTrainings("Jane.Smith", "secret", "Jane.Smith", null, null, null))
+        when(gymFacade.getTrainerTrainings("Jane.Smith", null, null, null))
                 .thenReturn(List.of(new TrainerTrainingResponse("Yoga Flow", LocalDate.now(), "Yoga", 60, "John Doe")));
 
-        mockMvc.perform(get("/api/trainers/Jane.Smith/trainings")
-                        .header("X-Auth-Username", "Jane.Smith")
-                        .header("X-Auth-Password", "secret"))
+        mockMvc.perform(get("/api/trainers/Jane.Smith/trainings"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].trainingName").value("Yoga Flow"))
                 .andExpect(jsonPath("$[0].traineeName").value("John Doe"));
@@ -132,12 +134,10 @@ class TrainerControllerTest {
         ActivationRequest request = new ActivationRequest(false);
 
         mockMvc.perform(patch("/api/trainers/Jane.Smith/status")
-                        .header("X-Auth-Username", "Jane.Smith")
-                        .header("X-Auth-Password", "secret")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
 
-        verify(gymFacade).toggleTrainerActivation("Jane.Smith", "secret", "Jane.Smith", request);
+        verify(gymFacade).toggleTrainerActivation("Jane.Smith", request);
     }
 }

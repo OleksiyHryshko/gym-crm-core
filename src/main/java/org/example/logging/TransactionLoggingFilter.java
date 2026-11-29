@@ -24,7 +24,7 @@ public class TransactionLoggingFilter extends OncePerRequestFilter {
     public static final String TRANSACTION_ID_KEY = "transactionId";
 
     private static final Pattern SENSITIVE_JSON_PATTERN =
-            Pattern.compile("(?i)(\"(?:password|oldPassword|newPassword)\"\\s*:\\s*\")([^\"]+)(\")");
+            Pattern.compile("(?i)(\"(?:password|oldPassword|newPassword|token)\"\\s*:\\s*\")([^\"]+)(\")");
 
     private static final Pattern SENSITIVE_QUERY_PARAM_PATTERN =
             Pattern.compile("(?i)(^|&)([^&=]*(?:password|pwd|secret|token)[^&=]*)=([^&]*)");

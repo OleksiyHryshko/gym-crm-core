@@ -11,6 +11,8 @@ import org.example.model.Trainer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,8 +27,12 @@ public class TraineeService {
     private static final Logger logger = LoggerFactory.getLogger(TraineeService.class);
     private TraineeDao traineeDao;
     private TrainerDao trainerDao;
+    private PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-
+    @Autowired
+    public void setPasswordEncoder(PasswordEncoder passwordEncoder) {
+        this.passwordEncoder = passwordEncoder;
+    }
     @Autowired
     public void setTraineeDao(TraineeDao traineeDao) {
         this.traineeDao = traineeDao;
@@ -43,13 +49,13 @@ public class TraineeService {
 
         String username = UserCredentialsGenerator.generateUsername(
                 trainee.getFirstName(), trainee.getLastName(), allUsernames());
-        String password = UserCredentialsGenerator.generatePassword();
+        String rawpassword = UserCredentialsGenerator.generatePassword();
 
         UserEntity userEntity = new UserEntity();
         userEntity.setFirstName(trainee.getFirstName());
         userEntity.setLastName(trainee.getLastName());
         userEntity.setUserName(username);
-        userEntity.setPassword(password);
+        userEntity.setPassword(passwordEncoder.encode(rawpassword));
         userEntity.setActive(true);
 
         TraineeEntity entity = new TraineeEntity();
@@ -58,8 +64,10 @@ public class TraineeService {
         entity.setAddress(trainee.getAddress());
 
         TraineeEntity savedEntity = traineeDao.save(entity);
+        Trainee domain = toDomain(savedEntity);
+        domain.setPassword(rawpassword);
         logger.info("Trainee profile created successfully with username: {}", username);
-        return toDomain(savedEntity);
+        return domain;
     }
 
     public Trainee updateTrainee(Trainee trainee) {
@@ -75,7 +83,6 @@ public class TraineeService {
         managed.setAddress(trainee.getAddress());
 
         logger.info("Updating Trainee profile: {}", managed.getUser().getUserName());
-        // 'managed' is attached to Persistence Context — dirty checking updates DB automatically
         return toDomain(managed);
     }
 
@@ -108,7 +115,7 @@ public class TraineeService {
         return traineeDao.findByUsername(username)
                 .map(entity -> entity.getUser() != null
                         && entity.getUser().isActive()
-                        && entity.getUser().getPassword().equals(password))
+                        && passwordEncoder.matches(password, entity.getUser().getPassword()))
                 .orElse(false);
     }
 
@@ -119,7 +126,7 @@ public class TraineeService {
         logger.info("Changing password for Trainee: {}", username);
         TraineeEntity managed = traineeDao.findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException("Trainee not found: " + username));
-        managed.getUser().setPassword(newPassword);
+        managed.getUser().setPassword(passwordEncoder.encode(newPassword));
     }
 
     public void toggleActivation(String username, boolean isActive) {

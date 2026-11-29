@@ -54,13 +54,11 @@ class TrainingControllerTest {
                 "John.Doe", "Jane.Smith", "Morning Cardio", LocalDate.now(), 45);
 
         mockMvc.perform(post("/api/trainings")
-                        .header("X-Auth-Username", "John.Doe")
-                        .header("X-Auth-Password", "secret")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
 
-        verify(gymFacade).createTraining("John.Doe", "secret", request);
+        verify(gymFacade).createTraining(request);
     }
 
     @Test
@@ -69,8 +67,6 @@ class TrainingControllerTest {
                 "John.Doe", "Jane.Smith", "Old Session", LocalDate.now().minusDays(1), 45);
 
         mockMvc.perform(post("/api/trainings")
-                        .header("X-Auth-Username", "John.Doe")
-                        .header("X-Auth-Password", "secret")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(pastRequest)))
                 .andExpect(status().isBadRequest())
@@ -85,8 +81,6 @@ class TrainingControllerTest {
                 "John.Doe", "Jane.Smith", "Morning Cardio", LocalDate.now().plusDays(1), 0);
 
         mockMvc.perform(post("/api/trainings")
-                        .header("X-Auth-Username", "John.Doe")
-                        .header("X-Auth-Password", "secret")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalidRequest)))
                 .andExpect(status().isBadRequest())
@@ -96,13 +90,11 @@ class TrainingControllerTest {
     }
 
     @Test
-    void getTrainingTypes_ValidAuth_Returns200Ok() throws Exception {
-        when(gymFacade.getAllTrainingTypes("John.Doe", "secret"))
+    void getTrainingTypes_Returns200Ok() throws Exception {
+        when(gymFacade.getAllTrainingTypes())
                 .thenReturn(List.of(new TrainingTypeResponse(1L, "Fitness")));
 
-        mockMvc.perform(get("/api/trainings/types")
-                        .header("X-Auth-Username", "John.Doe")
-                        .header("X-Auth-Password", "secret"))
+        mockMvc.perform(get("/api/trainings/types"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].trainingType").value("Fitness"));

@@ -11,6 +11,8 @@ import org.example.model.Trainer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +27,7 @@ public class TrainerService {
     private static final Logger logger = LoggerFactory.getLogger(TrainerService.class);
     private TrainerDao trainerDao;
     private TraineeDao traineeDao;
+    private PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     @Autowired
     public void setTrainerDao(TrainerDao trainerDao) {
@@ -36,19 +39,24 @@ public class TrainerService {
         this.traineeDao = traineeDao;
     }
 
+    @Autowired
+    public void setPasswordEncoder(PasswordEncoder passwordEncoder) {
+        this.passwordEncoder = passwordEncoder;
+    }
+
     public Trainer createTrainer(Trainer trainer) {
         validateTrainer(trainer, false);
         logger.info("Creating new Trainer profile for {} {}", trainer.getFirstName(), trainer.getLastName());
 
         String username = UserCredentialsGenerator.generateUsername(
                 trainer.getFirstName(), trainer.getLastName(), allUsernames());
-        String password = UserCredentialsGenerator.generatePassword();
+        String rawPassword = UserCredentialsGenerator.generatePassword();
 
         UserEntity userEntity = new UserEntity();
         userEntity.setFirstName(trainer.getFirstName());
         userEntity.setLastName(trainer.getLastName());
         userEntity.setUserName(username);
-        userEntity.setPassword(password);
+        userEntity.setPassword(passwordEncoder.encode(rawPassword));
         userEntity.setActive(true);
 
         TrainerEntity entity = new TrainerEntity();
@@ -56,8 +64,10 @@ public class TrainerService {
         entity.setSpecialization(trainer.getSpecialization());
 
         TrainerEntity savedEntity = trainerDao.save(entity);
+        Trainer domain = toDomain(savedEntity);
+        domain.setPassword(rawPassword);
         logger.info("Trainer profile created successfully with username: {}", username);
-        return toDomain(savedEntity);
+        return domain;
     }
 
     public Trainer updateTrainer(Trainer trainer) {
@@ -69,7 +79,6 @@ public class TrainerService {
         managed.getUser().setFirstName(trainer.getFirstName());
         managed.getUser().setLastName(trainer.getLastName());
         managed.getUser().setActive(trainer.isActive());
-        // Specialization is intentionally NOT modified
 
         logger.info("Updating Trainer profile: {}", managed.getUser().getUserName());
         return toDomain(managed);
@@ -97,7 +106,7 @@ public class TrainerService {
         return trainerDao.findByUsername(username)
                 .map(entity -> entity.getUser() != null
                         && entity.getUser().isActive()
-                        && entity.getUser().getPassword().equals(password))
+                        && passwordEncoder.matches(password, entity.getUser().getPassword()))
                 .orElse(false);
     }
 
@@ -108,7 +117,7 @@ public class TrainerService {
         logger.info("Changing password for Trainer: {}", username);
         TrainerEntity managed = trainerDao.findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException("Trainer not found: " + username));
-        managed.getUser().setPassword(newPassword);
+        managed.getUser().setPassword(passwordEncoder.encode(newPassword));
     }
 
     public void toggleActivation(String username, boolean isActive) {
