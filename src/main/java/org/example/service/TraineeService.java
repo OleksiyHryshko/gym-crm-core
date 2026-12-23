@@ -1,10 +1,14 @@
 package org.example.service;
 
 import org.example.UserCredentialsGenerator;
+import org.example.client.WorkloadClient;
+import org.example.client.dto.ActionType;
+import org.example.client.dto.WorkloadRequest;
 import org.example.dao.TraineeDao;
 import org.example.dao.TrainerDao;
 import org.example.entity.TraineeEntity;
 import org.example.entity.TrainerEntity;
+import org.example.entity.TrainingEntity;
 import org.example.entity.UserEntity;
 import org.example.model.Trainee;
 import org.example.model.Trainer;
@@ -28,11 +32,18 @@ public class TraineeService {
     private TraineeDao traineeDao;
     private TrainerDao trainerDao;
     private PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private WorkloadClient workloadClient;
+
+    @Autowired
+    public void setWorkloadClient(WorkloadClient workloadClient) {
+        this.workloadClient = workloadClient;
+    }
 
     @Autowired
     public void setPasswordEncoder(PasswordEncoder passwordEncoder) {
         this.passwordEncoder = passwordEncoder;
     }
+
     @Autowired
     public void setTraineeDao(TraineeDao traineeDao) {
         this.traineeDao = traineeDao;
@@ -90,6 +101,24 @@ public class TraineeService {
         logger.info("Deleting Trainee profile with username: {}", username);
         TraineeEntity entity = traineeDao.findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException("Trainee not found: " + username));
+
+        if (entity.getTrainings() != null && workloadClient != null) {
+            for (TrainingEntity training : entity.getTrainings()) {
+                TrainerEntity trainer = training.getTrainer();
+                if (trainer != null && trainer.getUser() != null) {
+                    workloadClient.updateWorkload(new WorkloadRequest(
+                            trainer.getUser().getUserName(),
+                            trainer.getUser().getFirstName(),
+                            trainer.getUser().getLastName(),
+                            trainer.getUser().isActive(),
+                            training.getTrainingDate(),
+                            training.getTrainingDuration(),
+                            ActionType.DELETE
+                    ));
+                }
+            }
+        }
+
         traineeDao.delete(entity.getId());
     }
 
@@ -182,7 +211,6 @@ public class TraineeService {
         }
         return usernames;
     }
-
 
     private Trainee toDomain(TraineeEntity entity) {
         Trainee domain = new Trainee();

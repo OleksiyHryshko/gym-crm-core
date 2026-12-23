@@ -1,5 +1,7 @@
 package org.example.service;
 
+import org.example.client.WorkloadClient;
+import org.example.client.dto.ActionType;
 import org.example.dao.TraineeDao;
 import org.example.dao.TrainerDao;
 import org.example.dao.TrainingDao;
@@ -18,6 +20,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,6 +37,9 @@ class TrainingServiceTest {
 
     @Mock
     private GymMetrics gymMetrics;
+
+    @Mock
+    private WorkloadClient workloadClient;
 
     @InjectMocks
     private TrainingService trainingService;
@@ -73,6 +79,11 @@ class TrainingServiceTest {
         assertEquals("Strength training", result.getTrainingName());
         verify(trainingDao).save(any(TrainingEntity.class));
         verify(gymMetrics).incrementTrainingsCreated();
+        verify(workloadClient).updateWorkload(argThat(req ->
+                req.actionType() == ActionType.ADD
+                        && "Jane.Smith".equals(req.trainerUsername())
+                        && Integer.valueOf(60).equals(req.trainingDuration())
+                        && LocalDate.of(2026, 1, 1).equals(req.trainingDate())));
     }
 
     @Test
@@ -82,7 +93,7 @@ class TrainingServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> trainingService.createTraining(training));
         verify(trainingDao, never()).save(any());
-        verifyNoInteractions(gymMetrics);
+        verifyNoInteractions(gymMetrics, workloadClient);
     }
 
     @Test
@@ -93,7 +104,7 @@ class TrainingServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> trainingService.createTraining(training));
         verify(trainingDao, never()).save(any());
-        verifyNoInteractions(gymMetrics);
+        verifyNoInteractions(gymMetrics, workloadClient);
     }
 
     @Test

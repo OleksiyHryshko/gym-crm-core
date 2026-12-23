@@ -1,5 +1,8 @@
 package org.example.service;
 
+import org.example.client.WorkloadClient;
+import org.example.client.dto.ActionType;
+import org.example.client.dto.WorkloadRequest;
 import org.example.dao.TraineeDao;
 import org.example.dao.TrainerDao;
 import org.example.dao.TrainingDao;
@@ -31,6 +34,12 @@ public class TrainingService {
     private TrainerDao trainerDao;
     private GymMetrics gymMetrics;
     private PasswordEncoder passwordEncoder;
+    private WorkloadClient workloadClient;
+
+    @Autowired
+    public void setWorkloadClient(WorkloadClient workloadClient) {
+        this.workloadClient = workloadClient;
+    }
     @Autowired
     public void setTrainingDao(TrainingDao trainingDao) {
         this.trainingDao = trainingDao;
@@ -79,6 +88,15 @@ public class TrainingService {
         logger.info("Creating new Training: {}", training.getTrainingName());
         TrainingEntity savedEntity = trainingDao.save(entity);
         gymMetrics.incrementTrainingsCreated();
+        workloadClient.updateWorkload(new WorkloadRequest(
+                trainer.getUser().getUserName(),
+                trainer.getUser().getFirstName(),
+                trainer.getUser().getLastName(),
+                trainer.getUser().isActive(),
+                savedEntity.getTrainingDate(),
+                savedEntity.getTrainingDuration(),
+                ActionType.ADD
+        ));
         logger.info("Training created successfully");
         return toDomain(savedEntity);
     }
